@@ -388,20 +388,26 @@ async function bulkLoad(files){
   $('picInfo').textContent=(mapBlob?'Mapa cargado. ':'')+`Cargadas ${n-broken.length} imágenes en ${ok.size} lugares.`+(bad.length?` No reconocidas: ${bad.join(', ')}.`:'')+(broken.length?` No se pudieron abrir: ${broken.join(', ')}.`:'')+(ok.size&&miss.length?` Sin imagen todavía: ${miss.join(', ')}.`:'');
 }
 /* Carga automática de fotos.zip (mapa + fotos) desde la misma web, solo si falta algo o si el zip ha cambiado */
+const DREPO='1LuN4J4un48854358kjhffji7fv/cinta-datos';
+const ghRaw=path=>fetch('https://api.github.com/repos/'+DREPO+'/contents/'+path+'?t='+Date.now(),{headers:{Authorization:'Bearer '+gh.token,Accept:'application/vnd.github.raw'}});
 async function autoZip(){
+  if(!(gh.token&&gh.id))return;
   try{
-    const h=await fetch('Jbhawuierf1iu23br493wh42g9it4ht895h.zip',{method:'HEAD',cache:'no-cache'});if(!h.ok)return;
-    const tag=h.headers.get('etag')||h.headers.get('last-modified')||h.headers.get('content-length')||'x';
+    const m=await ghRaw('datos.json');if(!m.ok){if(m.status===404)$('picInfo').textContent='No encuentro tus datos en el repositorio privado (revisa que el token tenga el permiso "repo").';return}
+    const info=await m.json(),tag=String(info.version||info.tamano);
     const fk=await idbGet('zipFirst'),havePics=fk?!!(await idbGet(fk)):false,haveMap=!!(await idbGet('map'));
     if(tag===(await idbGet('zipTag'))&&havePics&&haveMap)return;
-    banner('Descargando mapa y fotos…');$('picInfo').textContent='Descargando mapa y fotos…';
-    const r=await fetch('Jbhawuierf1iu23br493wh42g9it4ht895h.zip',{cache:'no-cache'});if(!r.ok)throw new Error('error '+r.status);
-    const total=+r.headers.get('content-length')||0,rd=r.body?.getReader?.();let blob;
-    if(rd){const parts=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('picInfo').textContent='Descargando mapa y fotos… '+Math.round(got/1048576)+(total?' de '+Math.round(total/1048576):'')+' MB'}blob=new Blob(parts)}
-    else blob=await r.blob();
-    await bulkLoad([new File([blob],'fotos.zip',{type:'application/zip'})]);
+    banner('Descargando mapa y fotos…');
+    const parts=[];let got=0;
+    for(let i=1;i<=info.partes;i++){
+      const r=await ghRaw('datos.parte'+i);if(!r.ok)throw new Error('falta datos.parte'+i);
+      const rd=r.body?.getReader?.();
+      if(rd){for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('picInfo').textContent='Descargando mapa y fotos… '+Math.round(got/1048576)+' de '+Math.round(info.tamano/1048576)+' MB'}}
+      else{const bb=new Uint8Array(await r.arrayBuffer());parts.push(bb);got+=bb.length}
+    }
+    await bulkLoad([new File(parts,'datos.zip',{type:'application/zip'})]);
     await idbPut('zipTag',tag);banner('Mapa y fotos listos');
-  }catch(e){$('picInfo').textContent='No se pudo descargar fotos.zip ('+e.message+'). Puedes cargarlo a mano.'}
+  }catch(e){$('picInfo').textContent='No se pudieron descargar el mapa y las fotos ('+e.message+').'}
 }
 $('bulk').onclick=()=>$('bulkFile').click();
 $('bulkFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('picInfo').textContent='Cargando imágenes…';try{await bulkLoad(fs)}catch(err){$('picInfo').textContent='Error al cargar: '+err.message}};
@@ -661,8 +667,8 @@ function ghShow(msg){
 async function ghConnect(t){
   t=(t||'').trim();if(!t)return false;
   gh={token:t};ghShow('Conectando con GitHub…');
-  try{gh.id=await ghFind();saveGh();await ghPull();await ghPush(true);return true}
-  catch(e){gh={};saveGh();$('ghForm').hidden=false;$('ghOn').hidden=true;$('ghStat').textContent='No se pudo conectar ('+e.message+'). Revisa que el token tenga permiso "gist".';return false}
+  try{gh.id=await ghFind();saveGh();await ghPull();await ghPush(true);autoZip();return true}
+  catch(e){gh={};saveGh();$('ghForm').hidden=false;$('ghOn').hidden=true;$('ghStat').textContent='No se pudo conectar ('+e.message+'). Revisa que el token tenga los permisos "gist" y "repo".';return false}
 }
 $('ghForm').addEventListener('submit',async e=>{e.preventDefault();if(await ghConnect($('ghTok').value))$('ghTok').value=''});
 $('ghAskForm').addEventListener('submit',async e=>{e.preventDefault();$('ghAskMsg').textContent='Conectando…';if(await ghConnect($('ghAskTok').value)){$('ghAskTok').value='';$('ghAsk').classList.remove('show')}else $('ghAskMsg').textContent='Ese token no funciona. Comprueba que lo has copiado entero.'});
