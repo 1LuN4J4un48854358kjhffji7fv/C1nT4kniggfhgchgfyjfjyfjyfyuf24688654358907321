@@ -160,12 +160,11 @@ input[type=file]{display:none}
   </div>
   <div class="card">
     <h2>Mapa</h2>
-    <p class="mut" style="margin:0" id="mapInfo">Carga tu mapa de la Tierra Media (8K_Middle_Earth_by_Kerem_Yurtseven) para ver las rutas encima.</p>
-    <div class="btns"><button id="loadMap">Cargar mi mapa</button><button id="recal" hidden>Recolocar paradas</button><button id="usePre" hidden>Usar rutas trazadas</button><button id="dropMap" hidden>Quitar mapa</button></div>
+    <p class="mut" style="margin:0" id="mapInfo">Cargando tu mapa y tus fotos…</p>
+    <div hidden><button id="loadMap"></button><button id="recal"></button><button id="usePre"></button><button id="dropMap"></button></div>
     <input type="file" id="file" accept="image/*">
-    <h2 style="margin-top:14px">Imágenes de los lugares</h2>
-    <p class="mut" style="margin:0" id="picInfo">Carga un zip (o varias fotos a la vez). Cada archivo se asigna al lugar que tenga su nombre, por ejemplo bree.jpg.</p>
-    <div class="btns"><button id="bulk">Cargar zip o fotos</button></div>
+    <p class="mut" style="margin:6px 0 0" id="picInfo"></p>
+    <button id="bulk" hidden></button>
     <input type="file" id="bulkFile" accept=".zip,application/zip,image/*" multiple>
   </div>
   <div class="card">
@@ -385,7 +384,7 @@ async function bulkLoad(files){
   if(first)await idbPut('zipFirst',first);
   if(mapBlob){$('picInfo').textContent='Cargando el mapa…';if(await showImg(mapBlob)){st.hasImg=true;save();try{await putImg(mapBlob)}catch{}}}
   const miss=PLACES.filter(p=>!ok.has(p));
-  $('picInfo').textContent=(mapBlob?'Mapa cargado. ':'')+`Cargadas ${n-broken.length} imágenes en ${ok.size} lugares.`+(bad.length?` No reconocidas: ${bad.join(', ')}.`:'')+(broken.length?` No se pudieron abrir: ${broken.join(', ')}.`:'')+(ok.size&&miss.length?` Sin imagen todavía: ${miss.join(', ')}.`:'');
+  $('picInfo').textContent='Mapa y fotos listos ('+(n-broken.length)+' fotos).';
 }
 /* Carga automática de fotos.zip (mapa + fotos) desde la misma web, solo si falta algo o si el zip ha cambiado */
 const DREPO='1LuN4J4un48854358kjhffji7fv/cinta-datos';
