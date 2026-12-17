@@ -45,6 +45,13 @@ input,textarea{font-size:16px;background:#0c0f09;color:var(--ink);border:1.5px s
 .calib.show{display:flex}
 .calib div{flex:1 1 220px}
 .calib b{font:700 22px/1.1 Cinzel,Georgia,serif;color:var(--gold2);display:block}
+.app.full{grid-template-columns:minmax(0,1fr);padding:0;gap:0;height:100vh}
+.app.full aside{display:none}
+.app.full .mapbox{border-radius:0;border:0;height:100vh}
+.hud{position:absolute;left:12px;bottom:12px;background:#10140de8;border:1px solid var(--line);border-radius:14px;padding:10px 14px;display:none;gap:18px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 100px)}
+.app.full .hud{display:flex}
+.hud b{display:block;font:700 26px/1.05 Cinzel,Georgia,serif;color:var(--gold)}
+.hud span{font-size:13px;color:var(--mut)}
 .need{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;background:#0e1309cc}
 .need.show{display:flex}
 </style>
@@ -52,7 +59,7 @@ input,textarea{font-size:16px;background:#0c0f09;color:var(--ink);border:1.5px s
 <section class="mapbox">
   <div class="top">
     <h1 id="title">Camino al Monte del Destino</h1>
-    <div class="seg"><button id="rFrodo" class="on">Frodo</button><button id="rBilbo">Bilbo</button></div>
+    <div class="seg"><button id="rFrodo" class="on">Frodo</button><button id="rBilbo">Bilbo</button><button id="full">Pantalla completa</button></div>
   </div>
   <div class="view" id="view">
     <div class="layer" id="layer">
@@ -69,6 +76,12 @@ input,textarea{font-size:16px;background:#0c0f09;color:var(--ink);border:1.5px s
       <button id="calBack">Atrás</button><button id="calEnd">Terminar</button>
     </div>
     <div class="zbtn"><button id="zin" aria-label="Acercar">+</button><button id="zout" aria-label="Alejar">−</button><button id="follow" class="on">Seguirme</button></div>
+    <div class="hud" id="hud">
+      <div><b id="hSpd">0,0</b><span>km/h</span></div>
+      <div><b id="hDone">0,0</b><span>km de <span id="hTot">0</span></span></div>
+      <div><b id="hNext" style="font-size:20px">–</b><span id="hLeft"></span></div>
+      <div><span class="dot" id="hDot" style="display:inline-block"></span></div>
+    </div>
     <div class="banner" id="banner"></div>
   </div>
 </section>
@@ -99,11 +112,31 @@ textarea{width:100%;min-height:64px;margin-top:8px}
 .dlg.show,.lore.show{display:flex}
 .dlg>div{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;max-width:380px}
 .lore article{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;width:min(640px,100%);max-height:92vh;overflow-y:auto}
-.lore svg{display:block;width:100%;height:auto}
+.pic{background:#0b0e08;min-height:180px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.pic img{display:block;width:auto;max-width:100%;height:auto;max-height:42vh;margin:0 auto;object-fit:contain}
+.pic img[hidden]{display:none}
+.lore article.side{width:min(1000px,100%);display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);align-items:stretch}
+.lore article.side .pic{min-height:100%;max-height:88vh}
+.lore article.side .pic img{width:100%;height:100%;max-height:88vh;object-fit:contain}
+.lore article.side .in{overflow-y:auto;max-height:92vh}
+.lore article.side .x{z-index:2}
+.nopic{padding:30px 20px;text-align:center;color:var(--mut)}
+.lk{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);color:var(--gold2);font-weight:600;text-decoration:none;flex:1 1 auto}
 .lore .in{padding:18px 22px 22px}
 .lore .kick{color:var(--gold);font-weight:600;font-size:14px}
 .lore h2{margin:4px 0 10px;font-size:clamp(26px,4vw,34px);line-height:1.05}
 .lore p{margin:0 0 10px;font-size:17px}
+.lore h3{margin:0;font:700 17px/1.2 Cinzel,Georgia,serif;color:var(--gold2)}
+.cur{background:#0f140b;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0 4px}
+.curH{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.curN{display:flex;align-items:center;gap:6px}.curN button{min-height:40px;width:44px;padding:0;font-size:22px}
+.dots{display:flex;gap:5px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--gold)}
+.cur{overflow:hidden}
+.curT{min-height:4.6em;font-size:17px;margin:0!important;will-change:transform}
+.lore ul{margin:0 0 10px;padding-left:20px}
+.lore li{margin:0 0 8px;font-size:16px}
+.lore article{position:relative}
+.lore .x{position:absolute;right:10px;top:10px;width:48px;padding:0;font-size:22px;background:#000a;border-color:#fff4;color:#fff}
 input[type=file]{display:none}
 </style>
 <aside>
@@ -129,6 +162,10 @@ input[type=file]{display:none}
     <p class="mut" style="margin:0" id="mapInfo">Carga tu mapa de la Tierra Media (8K_Middle_Earth_by_Kerem_Yurtseven) para ver las rutas encima.</p>
     <div class="btns"><button id="loadMap">Cargar mi mapa</button><button id="recal" hidden>Recolocar paradas</button><button id="usePre" hidden>Usar rutas trazadas</button><button id="dropMap" hidden>Quitar mapa</button></div>
     <input type="file" id="file" accept="image/*">
+    <h2 style="margin-top:14px">Imágenes de los lugares</h2>
+    <p class="mut" style="margin:0" id="picInfo">Carga un zip (o varias fotos a la vez). Cada archivo se asigna al lugar que tenga su nombre, por ejemplo bree.jpg.</p>
+    <div class="btns"><button id="bulk">Cargar zip o fotos</button></div>
+    <input type="file" id="bulkFile" accept=".zip,application/zip,image/*" multiple>
   </div>
   <div class="card">
     <h2>Guardar en GitHub</h2>
@@ -152,8 +189,12 @@ input[type=file]{display:none}
 </div>
 
 <div class="lore" id="lore"><article>
-  <svg id="loreImg" viewBox="0 0 400 200" aria-hidden="true"></svg>
+  <button class="x" id="loreX" aria-label="Cerrar">✕</button>
+  <div class="pic" id="pic"><img id="loreImg2" alt="" hidden>
+    <div class="nopic" id="nopic"><p>Aún no has puesto imagen para este lugar.</p></div></div>
+  <input type="file" id="picFile" accept="image/*">
   <div class="in"><div class="kick" id="loreKick"></div><h2 id="loreName"></h2><div id="loreTxt"></div>
+  <div class="btns"><a class="lk" id="loreSearch" target="_blank" rel="noopener">Buscar imágenes</a><button id="picSet">Poner imagen</button></div>
   <div class="btns"><button class="main" id="loreOk">Seguir caminando</button></div></div>
 </article></div>
 <div class="dlg" id="dlg"><div><p id="dlgTxt" style="margin-top:0"></p><div class="btns"><button id="dlgNo">Cancelar</button><button class="main" id="dlgYes">Sí</button></div></div></div>
@@ -221,7 +262,7 @@ deco+=`<g font-family="Cinzel,Georgia,serif" font-size="13" fill="#7f7b62" lette
 
 $('deco').innerHTML=deco;
 const LORE={
-'Bolsón Cerrado':['comarca','El smial de Bilbo, y después de Frodo, excavado bajo la Colina de Hobbiton, con su famosa puerta redonda verde.','La fiesta por el 111 cumpleaños de Bilbo, en la que desaparece ante todos con el Anillo, pone en marcha la historia de El Señor de los Anillos. Años antes, aquí mismo Gandalf marcó la puerta para que la encontraran los enanos de El Hobbit.'],
+'Bolsón Cerrado':['comarca','Hobbiton es un pueblo de la Cuaderna del Oeste de la Comarca. En lo alto de su Colina está Bolsón Cerrado, el smial de Bilbo y después de Frodo, con su famosa puerta redonda verde.','La fiesta por el 111 cumpleaños de Bilbo, en la que desaparece ante todos con el Anillo, pone en marcha la historia de El Señor de los Anillos. Años antes, aquí mismo Gandalf marcó la puerta para que la encontraran los enanos de El Hobbit.'],
 'Los Gamos':['casa','Tierra al este del río Brandivino, colonizada por la familia Brandigamo y protegida por un alto seto.','En Cricava, Frodo finge mudarse para disimular su partida. Merry, Pippin y Sam le confiesan que llevan tiempo conspirando para acompañarle.'],
 'Casa de Tom Bombadil':['casa','Tom y Baya de Oro acogen a los hobbits en su casa del Bosque Viejo.','El Anillo no tiene poder sobre Tom: se lo pone y no desaparece. Días después vuelve a rescatarlos de un tumulario en las Quebradas, donde Frodo y los demás consiguen las dagas de Oesternesse.'],
 'Bree':['posada','Pueblo de hombres y hobbits en el cruce del Camino Verde con el Camino del Este.','En la posada de El Poney Pisador, de Cebadilla Mantecona, Frodo se pone el Anillo por accidente. Allí conocen a Trancos, un montaraz que resulta ser Aragorn, heredero de Isildur.'],
@@ -286,15 +327,104 @@ function scene(k){
   return g;
 }
 
+const EN={'Bolsón Cerrado':'Bag End Hobbiton','Los Gamos':'Buckland Crickhollow','Casa de Tom Bombadil':'Tom Bombadil house Goldberry','Bree':'Bree Prancing Pony','Cima de los Vientos':'Weathertop Amon Sul','Vado del Bruinen':'Ford of Bruinen','Rivendel':'Rivendell','Acebeda':'Hollin Eregion','Caradhras':'Caradhras snow','Puertas de Moria':'Doors of Durin Moria','Puente de Khazad-dûm':'Bridge of Khazad-dum Balrog','Lothlórien':'Lothlorien Caras Galadhon','Argonath':'Argonath','Amon Hen':'Amon Hen','Ciénagas de los Muertos':'Dead Marshes','Puerta Negra':'Black Gate Morannon','Ithilien':'Ithilien Henneth Annun','Cirith Ungol':'Cirith Ungol','Monte del Destino':'Mount Doom Orodruin','Colina de los Trolls':'stone trolls Trollshaws','Montañas Nubladas':'Misty Mountains goblin town','Casa de Beorn':'Beorn house','Puerta del Bosque Negro':'Mirkwood','Palacio de Thranduil':'Thranduil halls','Ciudad del Lago':'Lake-town Esgaroth','Erebor':'Erebor Lonely Mountain'};
+const CURIO={"Bolsón Cerrado": ["Lo excavó Bungo Bolsón, el padre de Bilbo, para su esposa Belladonna Tuk.", "Bilbo celebra su cumpleaños 111 el mismo día en que Frodo cumple 33, la mayoría de edad de los hobbits: el 22 de septiembre.", "Antes de partir, Frodo vende Bolsón Cerrado a Lobelia Sacovilla-Bolsón. Tras la guerra ella se lo devuelve, y al final Frodo se lo deja a Sam.", "Hobbiton tiene su Árbol de la Fiesta en el Campo de la Fiesta, donde Bilbo celebra su cumpleaños. Los hombres de Zarquino lo talan en la guerra, y Sam planta en su lugar la semilla de mallorn que le regaló Galadriel.", "Bajo Bolsón Cerrado, en el número 3 de Bolsón de Tirada, vive el Tío, Hamfast Gamyi: el padre de Sam y jardinero de los Bolsón.", "Muy cerca, en Delagua, está la posada del Dragón Verde, donde Sam y otros hobbits van a tomar cerveza y a contar rumores."], "Los Gamos": ["La colonizó Gorhendad Gamoviejo, que cambió el apellido de su familia a Brandigamo y excavó Casa Brandi.", "El Seto Alto la protege del Bosque Viejo y mide más de veinte millas, unos 30 km.", "Merry es de aquí: es hijo del Señor de Los Gamos, y fue él quien preparó la casa de Cricava para la falsa mudanza de Frodo."], "Casa de Tom Bombadil": ["Tom se llama a sí mismo «el Más Viejo»: dice que estaba allí antes que los ríos y los árboles.", "Su esposa, Baya de Oro, es la Hija del Río.", "Antes de llegar a su casa, el Viejo Hombre-Sauce atrapa a Merry y a Pippin dentro de su tronco, y Tom lo obliga a soltarlos con una canción."], "Bree": ["Es uno de los pocos lugares de la Tierra Media donde hombres y hobbits viven juntos como vecinos.", "Frodo se aloja con un nombre falso: «señor Sotomonte».", "Cebadilla Mantecona olvidó enviar a Frodo una carta urgente de Gandalf, y por eso los hobbits salieron tarde de la Comarca."], "Cima de los Vientos": ["Amon Sûl fue una gran torre de vigilancia de Arnor. Angmar la destruyó en el año 1409 de la Tercera Edad.", "Gandalf pasó por allí días antes y luchó contra los Nueve. Dejó en una piedra una runa G y tres rayas, que Aragorn lee como «3 de octubre».", "La herida del puñal de Morgul vuelve a dolerle a Frodo cada año en su aniversario, el 6 de octubre."], "Vado del Bruinen": ["En el libro es Glorfindel, un señor elfo de Rivendel, quien rescata a Frodo y le presta su caballo blanco Asfaloth. En la película lo hace Arwen.", "Antes de la crecida, Frodo desafía a los Jinetes invocando a Elbereth y a Lúthien.", "Elrond desata la crecida del río, y Gandalf le añade la forma de caballos blancos a las olas."], "Rivendel": ["Elrond la fundó en el año 1697 de la Segunda Edad, durante la guerra contra Sauron.", "Bilbo se retira aquí y escribe su libro, «Historia de una ida y de una vuelta».", "En el libro, los herreros de Rivendel vuelven a forjar la espada rota Narsil, que pasa a llamarse Andúril, antes de que parta la Comunidad."], "Acebeda": ["Los elfos herreros de Eregion, guiados por Celebrimbor, aprendieron de Sauron, disfrazado como Annatar, a forjar los Anillos de Poder.", "Los Tres anillos de los elfos los forjó Celebrimbor solo, sin que Sauron los tocara.", "Aquí la Comunidad tiene que esconderse de los crebain, cuervos de las Tierras Brunas que espían para Saruman."], "Caradhras": ["Es una de las tres montañas que se alzan sobre Moria, junto a Celebdil y Fanuidhol.", "Su nombre significa «Cuerno Rojo». Los enanos la llamaban Barazinbar.", "Mientras los demás se hunden en la nieve, Legolas camina por encima de ella sin apenas dejar huella."], "Puertas de Moria": ["Las construyó el enano Narvi, y Celebrimbor de Acebeda grabó las letras: así lo dice la propia inscripción.", "Están hechas de ithildin, un material que solo brilla a la luz de la luna o de las estrellas.", "La inscripción dice «Habla, amigo, y entra». La solución es decir «amigo» en élfico: «mellon»."], "Puente de Khazad-dûm": ["Gandalf se planta ante el Balrog con su famoso «¡No puedes pasar!».", "Gandalf cae con el Balrog y luchan hasta la cima del Zirakzigil. Allí muere y vuelve como Gandalf el Blanco.", "Los enanos despertaron al Balrog al excavar en busca de mithril, en el año 1980 de la Tercera Edad."], "Lothlórien": ["La ciudad de Caras Galadhon está construida en lo alto de los mallorn: los elfos viven en plataformas llamadas flets.", "Galadriel da regalos: a Frodo, un frasco con la luz de Eärendil; a Sam, una cajita de tierra con una semilla de mallorn; a Gimli, tres cabellos suyos.", "Frodo le ofrece el Anillo a Galadriel y ella lo rechaza. Así supera su prueba y acepta irse al Oeste."], "Argonath": ["Las estatuas representan a Isildur y Anárion, hijos de Elendil y fundadores de Gondor.", "Pasadas las estatuas se abre el lago Nen Hithoel, que acaba en las cataratas del Rauros.", "Al cruzarlas, Aragorn se yergue en la barca y dice que hacía mucho que deseaba ver las imágenes de sus antepasados."], "Amon Hen": ["Frodo, con el Anillo puesto, se sienta en el Asiento de la Vista y ve la Tierra Media hasta Barad-dûr, mientras el Ojo lo busca.", "Una voz le grita a Frodo que se quite el Anillo. Más tarde se sabe que era Gandalf.", "Boromir muere defendiendo a Merry y Pippin. Aragorn, Legolas y Gimli lo despiden en una barca hacia el Rauros."], "Ciénagas de los Muertos": ["Cubren el campo de la Batalla de Dagorlad, donde la Última Alianza de elfos y hombres venció a Sauron en la Segunda Edad.", "Bajo el agua se ven caras de elfos, hombres y orcos caídos.", "Sobre ellos pasa por primera vez un Nazgûl montado en una bestia alada."], "Puerta Negra": ["Las dos Torres de los Dientes que la flanquean las construyó Gondor para vigilar Mordor, y después cayeron en manos de Sauron.", "Mientras esperan escondidos, Sam recita su poema del olifante.", "Aquí presenta batalla el ejército de Aragorn al final de la guerra, y la Boca de Sauron les muestra la cota de mithril de Frodo."], "Ithilien": ["Faramir, el capitán que los encuentra, es el hermano pequeño de Boromir.", "Sam ve por fin un olifante de verdad durante una emboscada a los hombres del sur.", "En la cueva de Henneth Annûn, la «Ventana del Ocaso», Faramir dice que no tomaría el Anillo ni aunque se lo encontrara tirado en el camino."], "Cirith Ungol": ["Ella-Laraña es descendiente de Ungoliant, la gran araña que ayudó a Morgoth a destruir los Dos Árboles.", "Sam cree muerto a Frodo y coge el Anillo para seguir él. Durante un tiempo es el Portador.", "En la torre, los orcos se matan entre ellos por la cota de mithril de Frodo, y eso permite a Sam rescatarlo."], "Monte del Destino": ["Tiene tres nombres: Orodruin, Amon Amarth y Monte del Destino.", "En la última subida, Sam carga con Frodo a la espalda.", "El Anillo se destruye el 25 de marzo. Las Águilas, con Gwaihir al frente, rescatan a Frodo y a Sam de las laderas en llamas."], "Colina de los Trolls": ["Los tres trolls se llaman Berto, Guille y Tom.", "Gandalf imita sus voces desde los árboles para que discutan entre ellos hasta que sale el sol.", "En El Señor de los Anillos, Frodo y los suyos pasan por el mismo sitio, y Sam recita un poema sobre un troll."], "Montañas Nubladas": ["Los enanos acaban ante el Gran Trasgo, al que Gandalf mata con Glamdring.", "Bilbo encuentra el anillo a tientas en la oscuridad y le gana a Gollum con una pregunta tramposa: «¿Qué tengo en el bolsillo?».", "Acorralados por trasgos y huargos, las Águilas los rescatan y los llevan a su nido, y de allí a la Carroca."], "Casa de Beorn": ["Sus animales le sirven: caballos, perros y ovejas que llevan la comida a la mesa.", "Beorn no caza ni come animales salvajes. Vive sobre todo de nata y miel.", "En la Batalla de los Cinco Ejércitos aparece convertido en oso y mata a Bolg, el jefe de los trasgos."], "Puerta del Bosque Negro": ["Bombur cae al río encantado y se pasa días dormido.", "Bilbo trepa a un árbol para ver el final del bosque y solo encuentra copas y mariposas negras.", "Bilbo despista a las arañas cantándoles canciones de burla mientras libera a los enanos."], "Palacio de Thranduil": ["Thranduil, el Rey Elfo, es el padre de Legolas.", "Los guardias se emborrachan con vino de Dorwinion y Bilbo les roba las llaves.", "Bilbo es el único que no va dentro de un barril: hace todo el viaje agarrado por fuera."], "Ciudad del Lago": ["Bardo el Arquero desciende de Girion, el último señor de Valle.", "Un viejo tordo le revela a Bardo el punto débil de Smaug: un hueco sin gemas en el lado izquierdo del pecho.", "Smaug cae muerto sobre la ciudad y la destruye."], "Erebor": ["En su primera visita, Bilbo le roba a Smaug una copa de oro.", "Bilbo se guarda la Piedra del Arca y se la entrega a Bardo y al Rey Elfo para negociar la paz.", "Thorin muere tras la batalla y es enterrado con la Piedra del Arca sobre el pecho y Orcrist sobre su tumba."]};
+async function idbPut(key,b){const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(b,key);t.oncomplete=res;t.onerror=()=>rej(t.error)})}
+async function idbGet(key){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('f').objectStore('f').get(key);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch{return null}}
+const putPic=(n,b,i)=>idbPut('pic:'+n+'#'+i,b);
+async function getPics(n){const out=[];for(let i=1;i<=9;i++){const b=await idbGet('pic:'+n+'#'+i);if(b)out.push(b)}if(!out.length){const b=await idbGet('pic:'+n);if(b)out.push(b)}return out}
+let curPlace=null,picURLs=[],pics=[],picK=0,setPicAt=null;
+const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const PLACES=[...new Set([...ROUTES.frodo.stops,...ROUTES.bilbo.stops].map(p=>p[0]))];
+const byKey=Object.fromEntries(PLACES.map(n=>[norm(n),[n,0]]));
+byKey.hobbiton=['Bolsón Cerrado',3];
+function loadJSZip(){return window.JSZip?Promise.resolve(window.JSZip):new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=()=>res(window.JSZip);sc.onerror=()=>rej(new Error('no se pudo cargar el lector de zip'));document.head.append(sc)})}
+const IMG=/\.(jpe?g|png|webp|gif|heic|heif|avif|bmp|tiff?)$/i;
+/* Convierte cualquier imagen que el navegador sepa abrir a JPEG (máx. 2000 px) para que se vea en todas partes */
+async function toJpeg(blob){
+  try{
+    const url=URL.createObjectURL(blob),im=new Image();im.src=url;await im.decode();
+    const sc=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);
+    const g=c.getContext('2d');g.fillStyle='#10140d';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    return await new Promise(r=>c.toBlob(b=>r(b||blob),'image/jpeg',.88));
+  }catch{return null}
+}
+function parseName(file){
+  const base=file.split('/').pop().replace(/\.[a-z0-9]+$/i,'');
+  const m=base.match(/^(.*?)[\s._-]*\(?(\d+)\)?$/);
+  let name=m?m[1]:base,num=m?+m[2]:1;
+  if(!name){name=base;num=1}
+  const hit=byKey[norm(name)]||byKey[norm(base)];
+  return hit?{place:hit[0],idx:(hit===byKey[norm(base)]&&!byKey[norm(name)]?1:num)+hit[1]}:null;
+}
+async function bulkLoad(files){
+  const items=[];
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)||f.type.includes('zip')){
+      const Z=await loadJSZip(),z=await Z.loadAsync(f);
+      for(const e of Object.values(z.files)){const base=e.name.split('/').pop();if(e.dir||base.startsWith('.')||!IMG.test(base))continue;items.push([base,new Blob([await e.async('arraybuffer')])])}
+    }else items.push([f.name,f]);
+  }
+  const ok=new Set(),bad=[],broken=[];let n=0;
+  for(const [name,blob] of items){
+    const t=parseName(name);if(!t){bad.push(name);continue}
+    $('picInfo').textContent='Preparando imágenes… '+(++n)+' de '+items.length;
+    const j=await toJpeg(blob);if(!j){broken.push(name);continue}
+    await putPic(t.place,j,t.idx);ok.add(t.place);
+  }
+  const miss=PLACES.filter(p=>!ok.has(p));
+  $('picInfo').textContent=`Cargadas ${n-broken.length} imágenes en ${ok.size} lugares.`+(bad.length?` No reconocidas: ${bad.join(', ')}.`:'')+(broken.length?` No se pudieron abrir: ${broken.join(', ')}.`:'')+(ok.size&&miss.length?` Sin imagen todavía: ${miss.join(', ')}.`:'');
+}
+$('bulk').onclick=()=>$('bulkFile').click();
+$('bulkFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('picInfo').textContent='Cargando imágenes…';try{await bulkLoad(fs)}catch(err){$('picInfo').textContent='Error al cargar: '+err.message}};
+
+/* Muestra la imagen k y coloca el texto según su forma */
+function paintPic(k,d){
+  const art=$('lore').querySelector('article'),img=$('loreImg2');
+  if(!pics.length){img.hidden=true;$('nopic').hidden=false;art.classList.remove('side');$('picSet').textContent='Poner imagen';return}
+  const url=picURLs[k%pics.length];
+  const apply=()=>{img.src=url;img.hidden=false;$('nopic').hidden=true;$('picSet').textContent='Cambiar esta imagen';
+    img.decode().catch(()=>{}).then(()=>{const r=img.naturalWidth/img.naturalHeight;art.classList.toggle('side',r<1.25&&innerWidth>=760)})};
+  if(!d||!img.animate||img.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches){apply();return}
+  img.animate([{transform:'translateX(0)',opacity:1},{transform:`translateX(${-40*d}%)`,opacity:0}],{duration:280,easing:'ease-in',fill:'forwards'}).onfinish=()=>{apply();img.animate([{transform:`translateX(${40*d}%)`,opacity:0},{transform:'translateX(0)',opacity:1}],{duration:320,easing:'ease-out',fill:'forwards'})};
+}
+async function loadPics(n){
+  picURLs.forEach(u=>URL.revokeObjectURL(u));picURLs=[];pics=await getPics(n);
+  if(n!==curPlace)return;
+  picURLs=pics.map(b=>URL.createObjectURL(b));paintPic(picK,0);
+}
+let curT;
 function openLore(i,arrived){
   const p=R().stops[i],L=LORE[p[0]]||['comarca',p[7],''];
-  $('loreImg').innerHTML=scene(L[0]);
-  $('loreKick').textContent=arrived?'Has llegado · km '+p[1].toLocaleString('es-ES'):'Km '+p[1].toLocaleString('es-ES')+' del viaje';
+  curPlace=p[0];picK=0;pics=[];$('loreImg2').hidden=true;$('nopic').hidden=false;$('lore').querySelector('article').classList.remove('side');loadPics(p[0]);
+  $('loreSearch').href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent((EN[p[0]]||p[0])+' Lord of the Rings Hobbit');
+  $('loreKick').textContent=i===0&&arrived?'Aquí empieza tu viaje · '+R().title:arrived?'Has llegado · km '+p[1].toLocaleString('es-ES'):'Km '+p[1].toLocaleString('es-ES')+' del viaje';
   $('loreName').textContent=p[0];
   $('loreTxt').innerHTML='';
   [L[1],L[2]].filter(Boolean).forEach(t=>{const e=document.createElement('p');e.textContent=t;$('loreTxt').append(e)});
+  clearInterval(curT);const cu=CURIO[p[0]];
+  setPicAt=null;
+  if(cu){const box=document.createElement('div');box.className='cur';box.innerHTML='<div class="curH"><h3></h3><div class="curN"><button aria-label="Anterior">‹</button><span class="dots"></span><button aria-label="Siguiente">›</button></div></div><p class="curT"></p>';$('loreTxt').append(box);
+    let k=0,busy=false;const T=box.querySelector('.curT');
+    const show=()=>{box.querySelector('h3').textContent='Curiosidad '+(k+1)+' de '+cu.length;T.textContent=cu[k];box.querySelector('.dots').innerHTML=cu.map((_,j)=>`<i class="${j===k?'on':''}"></i>`).join('')};
+    const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const go=d=>{if(busy)return;k=(k+d+cu.length)%cu.length;picK=k;
+      if(pics.length>1)paintPic(k,d);
+      if(still||!T.animate){show();return}
+      busy=true;
+      T.animate([{transform:'translateX(0)',opacity:1},{transform:`translateX(${-60*d}%)`,opacity:0}],{duration:280,easing:'ease-in',fill:'forwards'}).onfinish=()=>{
+        show();T.animate([{transform:`translateX(${60*d}%)`,opacity:0},{transform:'translateX(0)',opacity:1}],{duration:320,easing:'ease-out',fill:'forwards'}).onfinish=()=>{busy=false}}};
+    show();
+    let sx=null;const sw=el=>{el.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});el.addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>40){go(dx<0?1:-1);restart()}})};
+    sw(T);sw($('pic'));
+    const [pb,nb]=box.querySelectorAll('button');pb.onclick=()=>{go(-1);restart()};nb.onclick=()=>{go(1);restart()};
+    const restart=()=>{clearInterval(curT);curT=setInterval(()=>go(1),20000)};restart();
+    clearTimeout(loreT);
+  }
   $('lore').classList.add('show');
 }
+
 
 
 
@@ -433,6 +563,8 @@ function drawRoute(){
   $('total').textContent=totalKm().toLocaleString('es-ES');
   lastIdx=idxAt(st.prog[st.route]/1000);
   update();fit(true);
+  st.intro=st.intro||{};
+  if(st.prog[st.route]<1&&!st.intro[st.route]){st.intro[st.route]=true;save();setTimeout(()=>openLore(0,true),400)}
 }
 let lastIdx=0;
 function update(){
@@ -444,7 +576,8 @@ function update(){
   else{const left=b[1]-km,m=left/speed*60;$('nxt').textContent=b[0];$('nxtTxt').textContent=`Faltan ${fmt(left)} km`+(speed>0.5?` · unas ${m>=120?fmt(m/60,1)+' h':Math.round(m)+' min'} a este ritmo`:'')}
   if(i>lastIdx){banner('Has llegado a '+s[i][0]);openLore(i,true)}
   lastIdx=i;
-  $('spd').textContent=fmt(speed);
+  $('spd').textContent=fmt(speed);$('hSpd').textContent=fmt(speed);$('hDone').textContent=fmt(km);$('hTot').textContent=tot.toLocaleString('es-ES');
+  $('hNext').textContent=i>=s.length-1?'¡Has llegado!':b[0];$('hLeft').textContent=i>=s.length-1?'':'faltan '+fmt(b[1]-km)+' km';$('hDot').className='dot '+$('dot').className.replace('dot','');
   $('sess').textContent=Math.round(sessM).toLocaleString('es-ES');
   const t=Math.floor(sessT);$('time').textContent=(t>=3600?Math.floor(t/3600)+':'+String(Math.floor(t/60)%60).padStart(2,'0'):Math.floor(t/60))+':'+String(t%60).padStart(2,'0');
   render();
@@ -540,6 +673,15 @@ $('conn').addEventListener('click',async()=>{
 });
 
 /* Controles */
+const full=on=>{
+  $('full').parentNode.parentNode.parentNode.parentNode.classList.toggle('full',on);
+  $('full').textContent=on?'Salir':'Pantalla completa';$('full').className=on?'on':'';
+  const d=document,el=d.documentElement;
+  try{if(on)(el.requestFullscreen||el.webkitRequestFullscreen)?.call(el)?.catch?.(()=>{});else if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen)?.call(d)}catch{}
+  setTimeout(()=>render(),50);
+};
+$('full').onclick=()=>full(!document.querySelector('.app').classList.contains('full'));
+const fsOff=()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&document.querySelector('.app').classList.contains('full')){}};
 $('pause').onclick=()=>{paused=!paused;if(paused)ghPush();$('pause').textContent=paused?'Reanudar conteo':'Pausar conteo';$('pause').className=paused?'on':''};
 const pick=r=>{st.route=r;touch();save();drawRoute()};
 $('rFrodo').onclick=()=>pick('frodo');$('rBilbo').onclick=()=>pick('bilbo');
@@ -551,9 +693,14 @@ $('addBtn').onclick=()=>{const k=parseFloat(String($('addKm').value).replace(','
 $('copyBk').onclick=async()=>{const code=btoa(unescape(encodeURIComponent(JSON.stringify({prog:st.prog,pos:st.pos}))));$('bk').value=code;try{await navigator.clipboard.writeText(code);$('copyBk').textContent='Copiado'}catch{$('copyBk').textContent='Cópialo del recuadro'}setTimeout(()=>$('copyBk').textContent='Copiar código',2500)};
 function ask(t,fn){$('dlgTxt').textContent=t;$('dlg').classList.add('show');$('dlgYes').onclick=()=>{$('dlg').classList.remove('show');fn()};$('dlgNo').onclick=()=>$('dlg').classList.remove('show')}
 $('restore').onclick=()=>{try{let d=JSON.parse(decodeURIComponent(escape(atob($('bk').value.trim()))));if(typeof d.frodo==='number')d={prog:d,pos:st.pos};if(typeof d.prog?.frodo!=='number')throw 0;ask('¿Sustituir tu progreso actual por el del código?',()=>{st.prog=d.prog;st.pos=d.pos||{};touch();save();drawRoute();ghPush();$('bk').value=''})}catch{$('bk').value='';$('bk').placeholder='Código no válido'}};
-$('reset').onclick=()=>ask('¿Volver al principio de la ruta de '+(st.route==='frodo'?'Frodo':'Bilbo')+'? Perderás los km de esta ruta.',()=>{st.prog[st.route]=0;touch();save();drawRoute();ghPush()});
-$('loreOk').onclick=()=>$('lore').classList.remove('show');
-$('lore').addEventListener('click',e=>{if(e.target.id==='lore')$('lore').classList.remove('show')});
+$('reset').onclick=()=>ask('¿Volver al principio de la ruta de '+(st.route==='frodo'?'Frodo':'Bilbo')+'? Perderás los km de esta ruta.',()=>{st.prog[st.route]=0;if(st.intro)st.intro[st.route]=false;touch();save();drawRoute();ghPush()});
+let loreT;
+const closeLore=()=>{$('lore').classList.remove('show');clearTimeout(loreT);clearInterval(curT)};
+$('loreOk').onclick=closeLore;
+$('picSet').onclick=()=>{clearTimeout(loreT);$('picFile').click()};
+$('picFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!curPlace)return;const j=await toJpeg(f);if(!j){banner('No se pudo abrir esa imagen');return}try{await putPic(curPlace,j,pics.length?(picK%pics.length)+1:1)}catch{banner('No se pudo guardar la imagen')}loadPics(curPlace)};
+$('loreSearch').onclick=()=>clearTimeout(loreT);$('loreX').onclick=closeLore;
+$('lore').addEventListener('click',e=>{if(e.target.id==='lore')closeLore()});
 
 drawRoute();
 if(st.hasImg)getImg().then(b=>b&&showImg(b));
