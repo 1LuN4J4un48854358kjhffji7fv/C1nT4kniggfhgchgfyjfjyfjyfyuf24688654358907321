@@ -112,6 +112,7 @@ textarea{width:100%;min-height:64px;margin-top:8px}
 .dlg.show,.lore.show{display:flex}
 .dlg>div{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;max-width:380px}
 .lore article{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;width:min(640px,100%);max-height:92vh;overflow-y:auto}
+.pic[hidden]{display:none!important}
 .pic{background:#0b0e08;min-height:180px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .pic img{display:block;width:auto;max-width:100%;height:auto;max-height:42vh;margin:0 auto;object-fit:contain}
 .pic img[hidden]{display:none}
@@ -170,7 +171,7 @@ input[type=file]{display:none}
   <div class="card">
     <h2>Guardar en GitHub</h2>
     <p class="mut" style="margin:0" id="ghStat">Tu progreso se guarda solo en un Gist privado de tu cuenta, para no perderlo nunca.</p>
-    <div id="ghForm"><div class="row"><input id="ghTok" type="password" autocomplete="off" placeholder="Pega aquí tu token de GitHub"><button id="ghGo">Conectar</button></div></div>
+    <form id="ghForm" autocomplete="on"><input type="text" name="username" autocomplete="username" value="token-github" readonly style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none" tabindex="-1"><div class="row"><input id="ghTok" name="password" type="password" autocomplete="current-password" placeholder="Pega aquí tu token de GitHub"><button id="ghGo" type="submit">Conectar</button></div></form>
     <div class="btns" id="ghOn" hidden><button id="ghOff">Desconectar</button></div>
   </div>
   <div class="card">
@@ -191,12 +192,19 @@ input[type=file]{display:none}
 <div class="lore" id="lore"><article>
   <button class="x" id="loreX" aria-label="Cerrar">✕</button>
   <div class="pic" id="pic"><img id="loreImg2" alt="" hidden>
-    <div class="nopic" id="nopic"><p>Aún no has puesto imagen para este lugar.</p></div></div>
+    </div>
   <input type="file" id="picFile" accept="image/*">
   <div class="in"><div class="kick" id="loreKick"></div><h2 id="loreName"></h2><div id="loreTxt"></div>
-  <div class="btns"><a class="lk" id="loreSearch" target="_blank" rel="noopener">Buscar imágenes</a><button id="picSet">Poner imagen</button></div>
-  <div class="btns"><button class="main" id="loreOk">Seguir caminando</button></div></div>
+    <div class="btns"><button class="main" id="loreOk">Seguir caminando</button></div></div>
 </article></div>
+<div class="dlg" id="ghAsk"><div style="max-width:460px">
+  <h2 style="margin:0 0 6px">Recuperar tu progreso</h2>
+  <p class="mut" style="margin:0 0 10px">Este iPad no tiene tu token de GitHub (puede que iOS haya borrado los datos). Pégalo y tu progreso vuelve solo.</p>
+  <form id="ghAskForm" autocomplete="on"><input type="text" name="username" autocomplete="username" value="token-github" readonly style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none" tabindex="-1">
+  <input id="ghAskTok" name="password" type="password" autocomplete="current-password" placeholder="Token de GitHub (ghp_…)" style="width:100%">
+  <p class="mut" id="ghAskMsg" style="margin:8px 0 0"></p>
+  <div class="btns"><button type="button" id="ghAskNo">Ahora no</button><button class="main" type="submit">Conectar</button></div></form>
+</div></div>
 <div class="dlg" id="dlg"><div><p id="dlgTxt" style="margin-top:0"></p><div class="btns"><button id="dlgNo">Cancelar</button><button class="main" id="dlgYes">Sí</button></div></div></div>
 
 <script>
@@ -366,15 +374,34 @@ async function bulkLoad(files){
       for(const e of Object.values(z.files)){const base=e.name.split('/').pop();if(e.dir||base.startsWith('.')||!IMG.test(base))continue;items.push([base,new Blob([await e.async('arraybuffer')])])}
     }else items.push([f.name,f]);
   }
-  const ok=new Set(),bad=[],broken=[];let n=0;
+  const ok=new Set(),bad=[],broken=[];let n=0,mapBlob=null,first=null;
   for(const [name,blob] of items){
+    if(norm(name.replace(/\.[a-z0-9]+$/i,''))==='mapa'){mapBlob=blob;continue}
     const t=parseName(name);if(!t){bad.push(name);continue}
     $('picInfo').textContent='Preparando imágenes… '+(++n)+' de '+items.length;
     const j=await toJpeg(blob);if(!j){broken.push(name);continue}
-    await putPic(t.place,j,t.idx);ok.add(t.place);
+    await putPic(t.place,j,t.idx);ok.add(t.place);if(!first)first='pic:'+t.place+'#'+t.idx;
   }
+  if(first)await idbPut('zipFirst',first);
+  if(mapBlob){$('picInfo').textContent='Cargando el mapa…';if(await showImg(mapBlob)){st.hasImg=true;save();try{await putImg(mapBlob)}catch{}}}
   const miss=PLACES.filter(p=>!ok.has(p));
-  $('picInfo').textContent=`Cargadas ${n-broken.length} imágenes en ${ok.size} lugares.`+(bad.length?` No reconocidas: ${bad.join(', ')}.`:'')+(broken.length?` No se pudieron abrir: ${broken.join(', ')}.`:'')+(ok.size&&miss.length?` Sin imagen todavía: ${miss.join(', ')}.`:'');
+  $('picInfo').textContent=(mapBlob?'Mapa cargado. ':'')+`Cargadas ${n-broken.length} imágenes en ${ok.size} lugares.`+(bad.length?` No reconocidas: ${bad.join(', ')}.`:'')+(broken.length?` No se pudieron abrir: ${broken.join(', ')}.`:'')+(ok.size&&miss.length?` Sin imagen todavía: ${miss.join(', ')}.`:'');
+}
+/* Carga automática de fotos.zip (mapa + fotos) desde la misma web, solo si falta algo o si el zip ha cambiado */
+async function autoZip(){
+  try{
+    const h=await fetch('Jbhawuierf1iu23br493wh42g9it4ht895h.zip',{method:'HEAD',cache:'no-cache'});if(!h.ok)return;
+    const tag=h.headers.get('etag')||h.headers.get('last-modified')||h.headers.get('content-length')||'x';
+    const fk=await idbGet('zipFirst'),havePics=fk?!!(await idbGet(fk)):false,haveMap=!!(await idbGet('map'));
+    if(tag===(await idbGet('zipTag'))&&havePics&&haveMap)return;
+    banner('Descargando mapa y fotos…');$('picInfo').textContent='Descargando mapa y fotos…';
+    const r=await fetch('Jbhawuierf1iu23br493wh42g9it4ht895h.zip',{cache:'no-cache'});if(!r.ok)throw new Error('error '+r.status);
+    const total=+r.headers.get('content-length')||0,rd=r.body?.getReader?.();let blob;
+    if(rd){const parts=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('picInfo').textContent='Descargando mapa y fotos… '+Math.round(got/1048576)+(total?' de '+Math.round(total/1048576):'')+' MB'}blob=new Blob(parts)}
+    else blob=await r.blob();
+    await bulkLoad([new File([blob],'fotos.zip',{type:'application/zip'})]);
+    await idbPut('zipTag',tag);banner('Mapa y fotos listos');
+  }catch(e){$('picInfo').textContent='No se pudo descargar fotos.zip ('+e.message+'). Puedes cargarlo a mano.'}
 }
 $('bulk').onclick=()=>$('bulkFile').click();
 $('bulkFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('picInfo').textContent='Cargando imágenes…';try{await bulkLoad(fs)}catch(err){$('picInfo').textContent='Error al cargar: '+err.message}};
@@ -382,9 +409,9 @@ $('bulkFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';
 /* Muestra la imagen k y coloca el texto según su forma */
 function paintPic(k,d){
   const art=$('lore').querySelector('article'),img=$('loreImg2');
-  if(!pics.length){img.hidden=true;$('nopic').hidden=false;art.classList.remove('side');$('picSet').textContent='Poner imagen';return}
+  if(!pics.length){img.hidden=true;$('pic').hidden=true;art.classList.remove('side');return}
   const url=picURLs[k%pics.length];
-  const apply=()=>{img.src=url;img.hidden=false;$('nopic').hidden=true;$('picSet').textContent='Cambiar esta imagen';
+  const apply=()=>{img.src=url;img.hidden=false;$('pic').hidden=false;
     img.decode().catch(()=>{}).then(()=>{const r=img.naturalWidth/img.naturalHeight;art.classList.toggle('side',r<1.25&&innerWidth>=760)})};
   if(!d||!img.animate||img.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches){apply();return}
   img.animate([{transform:'translateX(0)',opacity:1},{transform:`translateX(${-40*d}%)`,opacity:0}],{duration:280,easing:'ease-in',fill:'forwards'}).onfinish=()=>{apply();img.animate([{transform:`translateX(${40*d}%)`,opacity:0},{transform:'translateX(0)',opacity:1}],{duration:320,easing:'ease-out',fill:'forwards'})};
@@ -397,8 +424,7 @@ async function loadPics(n){
 let curT;
 function openLore(i,arrived){
   const p=R().stops[i],L=LORE[p[0]]||['comarca',p[7],''];
-  curPlace=p[0];picK=0;pics=[];$('loreImg2').hidden=true;$('nopic').hidden=false;$('lore').querySelector('article').classList.remove('side');loadPics(p[0]);
-  $('loreSearch').href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent((EN[p[0]]||p[0])+' Lord of the Rings Hobbit');
+  curPlace=p[0];picK=0;pics=[];$('loreImg2').hidden=true;$('pic').hidden=true;$('lore').querySelector('article').classList.remove('side');loadPics(p[0]);
   $('loreKick').textContent=i===0&&arrived?'Aquí empieza tu viaje · '+R().title:arrived?'Has llegado · km '+p[1].toLocaleString('es-ES'):'Km '+p[1].toLocaleString('es-ES')+' del viaje';
   $('loreName').textContent=p[0];
   $('loreTxt').innerHTML='';
@@ -563,8 +589,7 @@ function drawRoute(){
   $('total').textContent=totalKm().toLocaleString('es-ES');
   lastIdx=idxAt(st.prog[st.route]/1000);
   update();fit(true);
-  st.intro=st.intro||{};
-  if(st.prog[st.route]<1&&!st.intro[st.route]){st.intro[st.route]=true;save();setTimeout(()=>openLore(0,true),400)}
+  st.intro2=st.intro2||{};
 }
 let lastIdx=0;
 function update(){
@@ -574,6 +599,7 @@ function update(){
   $('here').textContent=a[0];$('hereTxt').textContent=a[7];
   if(i>=s.length-1){$('nxt').textContent='¡Has llegado!';$('nxtTxt').textContent='Viaje completado. Puedes empezar la otra ruta.'}
   else{const left=b[1]-km,m=left/speed*60;$('nxt').textContent=b[0];$('nxtTxt').textContent=`Faltan ${fmt(left)} km`+(speed>0.5?` · unas ${m>=120?fmt(m/60,1)+' h':Math.round(m)+' min'} a este ritmo`:'')}
+  st.intro2=st.intro2||{};if(!st.intro2[st.route]&&st.prog[st.route]>=200){st.intro2[st.route]=true;save();if(i===0){banner('Empieza tu viaje');openLore(0,true)}}
   if(i>lastIdx){banner('Has llegado a '+s[i][0]);openLore(i,true)}
   lastIdx=i;
   $('spd').textContent=fmt(speed);$('hSpd').textContent=fmt(speed);$('hDone').textContent=fmt(km);$('hTot').textContent=tot.toLocaleString('es-ES');
@@ -590,7 +616,7 @@ let tick=Date.now(),saveN=0;
 setInterval(()=>{
   const now=Date.now(),dt=Math.min((now-tick)/1000,3);tick=now;
   if(now-lastData>5000)speed=0;
-  if(!paused&&speed>0.3){const m=speed/3.6*dt;sessM+=m;sessT+=dt;st.prog[st.route]=Math.min(st.prog[st.route]+m,totalKm()*1000);touch()}
+  if(!paused&&speed>0.3){const m=speed/3.6*dt;sessM+=m;sessT+=dt;st.prog[st.route]=Math.min(st.prog[st.route]+m,totalKm()*1000);touch();}
   update();
   if(++saveN%5===0)save();
 },1000);
@@ -632,12 +658,15 @@ function ghShow(msg){
   const m=gh.last?Math.round((Date.now()-gh.last)/60000):null;
   $('ghStat').textContent='Sincronización automática activada (cada minuto). '+(m===null?'Aún sin guardar.':m<1?'Guardado en GitHub hace un momento.':'Guardado en GitHub hace '+m+' min.');
 }
-$('ghGo').onclick=async()=>{
-  const t=$('ghTok').value.trim();if(!t)return;
+async function ghConnect(t){
+  t=(t||'').trim();if(!t)return false;
   gh={token:t};ghShow('Conectando con GitHub…');
-  try{gh.id=await ghFind();saveGh();$('ghTok').value='';await ghPull();await ghPush(true)}
-  catch(e){gh={};saveGh();$('ghForm').hidden=false;$('ghOn').hidden=true;$('ghStat').textContent='No se pudo conectar ('+e.message+'). Revisa que el token tenga permiso "gist".'}
-};
+  try{gh.id=await ghFind();saveGh();await ghPull();await ghPush(true);return true}
+  catch(e){gh={};saveGh();$('ghForm').hidden=false;$('ghOn').hidden=true;$('ghStat').textContent='No se pudo conectar ('+e.message+'). Revisa que el token tenga permiso "gist".';return false}
+}
+$('ghForm').addEventListener('submit',async e=>{e.preventDefault();if(await ghConnect($('ghTok').value))$('ghTok').value=''});
+$('ghAskForm').addEventListener('submit',async e=>{e.preventDefault();$('ghAskMsg').textContent='Conectando…';if(await ghConnect($('ghAskTok').value)){$('ghAskTok').value='';$('ghAsk').classList.remove('show')}else $('ghAskMsg').textContent='Ese token no funciona. Comprueba que lo has copiado entero.'});
+$('ghAskNo').onclick=()=>{$('ghAsk').classList.remove('show');try{sessionStorage.setItem('tm-gh-skip','1')}catch{}};
 $('ghOff').onclick=()=>ask('¿Desconectar GitHub en este iPad? Tu copia en GitHub no se borra.',()=>{gh={};saveGh();ghShow();$('ghStat').textContent='Tu progreso se guarda solo en un Gist privado de tu cuenta, para no perderlo nunca.'});
 setInterval(()=>{ghPush();ghShow()},60000);
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')ghPush()});
@@ -693,18 +722,16 @@ $('addBtn').onclick=()=>{const k=parseFloat(String($('addKm').value).replace(','
 $('copyBk').onclick=async()=>{const code=btoa(unescape(encodeURIComponent(JSON.stringify({prog:st.prog,pos:st.pos}))));$('bk').value=code;try{await navigator.clipboard.writeText(code);$('copyBk').textContent='Copiado'}catch{$('copyBk').textContent='Cópialo del recuadro'}setTimeout(()=>$('copyBk').textContent='Copiar código',2500)};
 function ask(t,fn){$('dlgTxt').textContent=t;$('dlg').classList.add('show');$('dlgYes').onclick=()=>{$('dlg').classList.remove('show');fn()};$('dlgNo').onclick=()=>$('dlg').classList.remove('show')}
 $('restore').onclick=()=>{try{let d=JSON.parse(decodeURIComponent(escape(atob($('bk').value.trim()))));if(typeof d.frodo==='number')d={prog:d,pos:st.pos};if(typeof d.prog?.frodo!=='number')throw 0;ask('¿Sustituir tu progreso actual por el del código?',()=>{st.prog=d.prog;st.pos=d.pos||{};touch();save();drawRoute();ghPush();$('bk').value=''})}catch{$('bk').value='';$('bk').placeholder='Código no válido'}};
-$('reset').onclick=()=>ask('¿Volver al principio de la ruta de '+(st.route==='frodo'?'Frodo':'Bilbo')+'? Perderás los km de esta ruta.',()=>{st.prog[st.route]=0;if(st.intro)st.intro[st.route]=false;touch();save();drawRoute();ghPush()});
+$('reset').onclick=()=>ask('¿Volver al principio de la ruta de '+(st.route==='frodo'?'Frodo':'Bilbo')+'? Perderás los km de esta ruta.',()=>{st.prog[st.route]=0;if(st.intro2)st.intro2[st.route]=false;touch();save();drawRoute();ghPush()});
 let loreT;
 const closeLore=()=>{$('lore').classList.remove('show');clearTimeout(loreT);clearInterval(curT)};
 $('loreOk').onclick=closeLore;
-$('picSet').onclick=()=>{clearTimeout(loreT);$('picFile').click()};
-$('picFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!curPlace)return;const j=await toJpeg(f);if(!j){banner('No se pudo abrir esa imagen');return}try{await putPic(curPlace,j,pics.length?(picK%pics.length)+1:1)}catch{banner('No se pudo guardar la imagen')}loadPics(curPlace)};
-$('loreSearch').onclick=()=>clearTimeout(loreT);$('loreX').onclick=closeLore;
 $('lore').addEventListener('click',e=>{if(e.target.id==='lore')closeLore()});
 
 drawRoute();
-if(st.hasImg)getImg().then(b=>b&&showImg(b));
-ghShow();if(gh.token&&gh.id)ghPull().catch(()=>ghShow('No se pudo leer tu copia de GitHub ahora mismo.'));
+if(st.hasImg)getImg().then(b=>b&&showImg(b)).finally(()=>autoZip());else autoZip();
+ghShow();if(!(gh.token&&gh.id)){let skip=false;try{skip=!!sessionStorage.getItem('tm-gh-skip')}catch{}if(!skip)$('ghAsk').classList.add('show')}
+if(gh.token&&gh.id)ghPull().catch(()=>ghShow('No se pudo leer tu copia de GitHub ahora mismo.'));
 }
 </script>
 </body>
